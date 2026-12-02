@@ -131,6 +131,7 @@ export class TourEngine {
   /** touch scrolls arrive raw, wheel and trackpad arrive eased */
   setInput(kind: 'wheel' | 'touch') {
     this.omega = OMEGA[kind];
+    this.stats.input(performance.now());
   }
 
   resize() {
@@ -205,6 +206,7 @@ export class TourEngine {
     this.lastStep = now;
     this.stats.frame = this.frame;
     this.stats.goal = frameAt(this.target);
+    this.stats.goalIs(this.stats.goal, now);
     const d = this.p - this.target;
     if (d !== 0 || this.v !== 0) {
       // critically damped spring, integrated exactly: stable at any frame rate
@@ -247,8 +249,9 @@ export class TourEngine {
     }
     if (this.dirty || this.hd) this.draw();
     // every refresh while the camera moves: what kind of picture is on screen (counters only)
-    if ((this.p !== this.target || this.v !== 0) && this.shown >= 0) {
-      this.stats.showed(this.shownProxy ? 'proxy' : this.shown === this.frame ? 'exact' : 'held', true, Math.abs(this.shown - this.frame));
+    // (measured against the scroll, like the other engines: the spring's lag counts)
+    if ((this.p !== this.target || this.v !== 0 || this.stats.scrolling(now)) && this.shown >= 0) {
+      this.stats.showed(this.shownProxy ? 'proxy' : this.shown === this.stats.goal ? 'exact' : 'held', true, Math.abs(this.shown - this.stats.goal));
     }
   }
 
@@ -600,6 +603,7 @@ export class TourEngine {
     const key = `${got.proxy ? 'p' : this.tier}${got.frame}|${hd ? fade.toFixed(3) : ''}|${canvas.width}x${canvas.height}`;
     if (key === this.drawn) return;
     this.drawn = key;
+    if (got.frame !== this.shown && this.shown >= 0) this.stats.shownChanged(performance.now());
     this.shown = got.frame;
     this.shownProxy = got.proxy;
     this.stats.shown = got.frame;

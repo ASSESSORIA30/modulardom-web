@@ -2,7 +2,7 @@ import { Canvas2DPresenter, WebGLPresenter, createGl, gpuName } from './present'
 import { ImageSource } from './source-images';
 import { VideoSource, pickVariant, type VideoManifest } from './source-video';
 import { TourStats } from './stats';
-import type { Camera, EngineKind, FrameSource, Presenter, Quality, TourEngineLike, TourMedia } from './types';
+import type { Camera, EngineKind, FrameSource, Motion, Presenter, Quality, TourEngineLike, TourMedia } from './types';
 
 /*
   ScrollTourEngine — the camera, and the rule for what is on screen.
@@ -20,6 +20,8 @@ import type { Camera, EngineKind, FrameSource, Presenter, Quality, TourEngineLik
 */
 
 const OMEGA = { wheel: 30, touch: 17 };
+/** 'soft': settles in about 50 ms, the same for wheel and touch */
+const OMEGA_SOFT = 75;
 const NAMES: Record<EngineKind, string> = { canvas: 'A · Canvas 2D', webgl: 'B · WebGL2', webcodecs: 'C · WebGL2 + WebCodecs' };
 
 export type EngineOptions = {
@@ -31,6 +33,8 @@ export type EngineOptions = {
    * By default the video engine steps down to stills when its decoder cannot follow a scroll.
    */
   adaptive?: boolean;
+  /** how the camera follows the scroll (default 'spring', the original behaviour) */
+  motion?: Motion;
 };
 
 export class ScrollTourEngine implements TourEngineLike {
@@ -56,6 +60,10 @@ export class ScrollTourEngine implements TourEngineLike {
   private last = 0;
   private portrait = false;
   private hidden = false;
+  private readonly motion: Motion;
+  /** the scroll's frame has not changed since the previous refresh */
+  private still = false;
+  private lastGoal = -1;
   private readonly onVisibility = () => {
     this.hidden = document.hidden;
   };
@@ -65,6 +73,7 @@ export class ScrollTourEngine implements TourEngineLike {
     private media: TourMedia,
     private opts: EngineOptions,
   ) {
+    this.motion = opts.motion ?? 'spring';
     this.stats.requested = NAMES[opts.kind];
     this.portrait = this.isPortrait();
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -130,7 +139,7 @@ export class ScrollTourEngine implements TourEngineLike {
   }
 
   private camera(): Camera {
-    return { frame: this.frame, goal: this.frameAt(this.target), dir: this.dir, speed: this.speed };
+    return { frame: this.frame, goal: this.frameAt(this.target), dir: this.dir, speed: this.speed, strict: this.motion !== 'spring' };
   }
 
   /** frame shown at tour progress p (0 → 1) */
@@ -159,6 +168,7 @@ export class ScrollTourEngine implements TourEngineLike {
 
   setInput(kind: 'wheel' | 'touch') {
     this.omega = OMEGA[kind];
+    this.stats.input(performance.now());
   }
 
   resize() {
@@ -205,45 +215,77 @@ export class ScrollTourEngine implements TourEngineLike {
   step(dt: number) {
     if (this.dead || this.hidden) return;
     const now = performance.now();
-    const d = this.p - this.target;
-    const moving = d !== 0 || this.v !== 0;
-    if (moving) {
-      // critically damped spring, integrated exactly: stable at any frame rate
-      const w = this.omega;
-      const e = Math.exp(-w * dt);
-      const c = this.v + w * d;
-      this.p = this.target + (d + c * dt) * e;
-      this.v = (this.v - w * c * dt) * e;
-      if (Math.abs(this.p - this.target) < 0.00003 && Math.abs(this.v) < 0.0005) {
-        this.p = this.target;
-        this.v = 0;
+    const from = this.p;
+    if (this.motion === 'direct') {
+      // the picture is where the scroll is: nothing in between
+      this.v = this.p !== this.target ? (this.target - this.p) / Math.max(dt, 0.004) : 0;
+      this.p = this.target;
+    } else {
+      const d = this.p - this.target;
+      if (d !== 0 || this.v !== 0) {
+        // critically damped spring, integrated exactly: stable at any frame rate
+        const w = this.motion === 'soft' ? OMEGA_SOFT : this.omega;
+        const e = Math.exp(-w * dt);
+        const c = this.v + w * d;
+        this.p = this.target + (d + c * dt) * e;
+        this.v = (this.v - w * c * dt) * e;
+        if (Math.abs(this.p - this.target) < 0.00003 && Math.abs(this.v) < 0.0005) {
+          this.p = this.target;
+          this.v = 0;
+        }
       }
-      if (this.v !== 0) this.dir = this.v > 0 ? 1 : -1;
-      const f = this.frameAt(this.p);
-      if (f !== this.frame) {
-        this.speed += (Math.abs(f - this.frame) / Math.max(dt, 0.004) - this.speed) * 0.3;
-        this.frame = f;
-        this.dirty = true;
-      }
-    } else if (this.speed !== 0) {
+    }
+    const moving = this.p !== from || this.v !== 0;
+    if (this.v !== 0) this.dir = this.v > 0 ? 1 : -1;
+    const f = this.frameAt(this.p);
+    if (f !== this.frame) {
+      this.speed += (Math.abs(f - this.frame) / Math.max(dt, 0.004) - this.speed) * 0.3;
+      this.frame = f;
+      this.dirty = true;
+    } else if (!moving && this.speed !== 0) {
       this.speed = 0;
       this.dirty = true;
     }
+    const goal = this.frameAt(this.target);
+    this.still = goal === this.lastGoal && !moving;
+    this.lastGoal = goal;
+    this.stats.goalIs(goal, now);
     this.stats.tick(now, this.last ? now - this.last : 16.7, moving);
     this.last = now;
     this.stats.frame = this.frame;
-    this.stats.goal = this.frameAt(this.target);
+    this.stats.goal = goal;
     if (!this.source || !this.presenter) return;
     this.source.update(this.camera());
-    if (this.dirty) this.draw();
-    // every refresh while the camera moves: is the exact frame on screen, or a sharp neighbour, and how far off
-    if (moving && this.shown >= 0) this.stats.showed(this.shown === this.frame ? 'exact' : 'held', true, Math.abs(this.shown - this.frame));
+    if (this.dirty) this.draw(now);
+    // every refresh while the scroll or the camera moves: how far the picture is from where the scroll says
+    if ((moving || this.stats.scrolling(now)) && this.shown >= 0) {
+      this.stats.showed(this.shown === goal ? 'exact' : 'held', true, Math.abs(this.shown - goal));
+    }
   }
 
-  private draw() {
-    const got = this.source!.nearest(this.frame);
-    if (!got) return; // nothing decoded yet: the poster underneath stays
+  /**
+   * Which ready frame to show.
+   *   spring  the ready frame closest to the camera (the original rule)
+   *   direct, soft
+   *     moving  a frame between the one on screen and the camera's, closest to the camera's: the
+   *             picture only ever advances towards the scroll, never overshoots, never steps back
+   *             because an older frame finished decoding late
+   *     still   only the exact frame: if it is not ready yet, the picture waits for it and then
+   *             changes once, instead of creeping through the frames in between
+   */
+  private choose() {
+    const src = this.source!;
+    if (this.motion === 'spring' || this.shown < 0) return src.nearest(this.frame);
+    if (this.frame === this.shown) return null;
+    if (this.still) return src.between(this.frame, this.frame);
+    return src.between(this.shown, this.frame);
+  }
+
+  private draw(now: number) {
+    const got = this.choose();
     // keep asking until the exact frame is what is on screen
+    this.dirty = this.shown !== this.frame;
+    if (!got) return; // nothing better than what is on screen (or, before the first frame, the poster)
     this.dirty = got.frame !== this.frame;
     const key = `${got.frame}|${this.canvas.width}x${this.canvas.height}`;
     if (key === this.drawnKey) return;
@@ -251,9 +293,9 @@ export class ScrollTourEngine implements TourEngineLike {
     const t0 = performance.now();
     this.presenter!.draw(got, this.focusAt(got.frame));
     this.stats.renderTook(performance.now() - t0);
+    if (got.frame !== this.shown && this.shown >= 0) this.stats.shownChanged(now);
     this.shown = got.frame;
     this.stats.shown = got.frame;
-    this.stats.showed(got.frame === this.frame ? 'exact' : 'held', false, 0);
     this.stats.memoryBytes = this.source!.memoryBytes();
     if (!this.first) {
       this.first = true;

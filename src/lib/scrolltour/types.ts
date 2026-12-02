@@ -27,9 +27,23 @@ export type TourMedia = {
 
 export type Quality = 1080 | 1440 | 2160;
 export type EngineKind = 'canvas' | 'webgl' | 'webcodecs';
+/**
+ * How the camera follows the scroll.
+ *   direct  the frame is the scroll position, every refresh. No smoothing of any kind.
+ *   soft    a critically damped follow settling in about 50 ms: rounds off a coarse mouse wheel, nothing more
+ *   spring  the original follow (settles in 150–250 ms)
+ */
+export type Motion = 'direct' | 'soft' | 'spring';
 
 /** where the camera is and where it is going */
-export type Camera = { frame: number; goal: number; dir: 1 | -1; speed: number };
+export type Camera = {
+  frame: number;
+  goal: number;
+  dir: 1 | -1;
+  speed: number;
+  /** the exact frame (and the next ones in the direction of travel) before anything further ahead */
+  strict?: boolean;
+};
 
 /** a decoded frame, ready to be drawn */
 export type Ready = { frame: number; w: number; h: number; portrait: boolean; bitmap?: ImageBitmap; texture?: WebGLTexture };
@@ -44,6 +58,8 @@ export interface FrameSource {
   update(cam: Camera): void;
   /** the ready frame closest to `frame`, or null if none is */
   nearest(frame: number): Ready | null;
+  /** the ready frame between a and b (both included) that is closest to b, or null */
+  between(a: number, b: number): Ready | null;
   memoryBytes(): number;
   destroy(): void;
 }

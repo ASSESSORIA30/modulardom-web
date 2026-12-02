@@ -130,3 +130,51 @@ PBR, il·luminació precalculada, càmera lligada al scroll amb Three.js). Deman
 arquitectònic o modelar la casa de nou, i setmanes de feina; a canvi dona nitidesa a qualsevol
 resolució, llibertat de càmera i un pes molt menor. Gaussian Splatting no és adequat aquí: necessita
 moltes fotografies o un vídeo real de l'espai, i el material és generat.
+
+## 8. Moviment residual i mode DIRECT SCROLL
+
+**Símptoma:** en deixar de fer scroll, la imatge s'atura i després encara avança 1–3 fotogrames.
+
+**Causes, confirmades:** (1) Lenis (`lerp 0.135`) continua movent la pàgina uns 350 ms després de
+l'últim gest de la roda; (2) la càmera la segueix amb una molla (`OMEGA` 30 roda / 17 tàctil), una
+segona inèrcia encara més lenta; (3) amb el fotograma exacte encara sense descodificar, es mostra un
+veí i se substitueix en arribar, de vegades passant per fotogrames intermedis, i la regla «el més
+proper» podia mostrar-ne un per davant del scroll i tornar enrere.
+
+**Comportaments** (selector a la pàgina de proves, `?motion=direct|soft|current`, motors A, B i C):
+
+| | Pàgina | Càmera | Fotograma mostrat |
+|---|---|---|---|
+| **Directe** | scroll natiu dins del recorregut (Lenis no suavitza la roda; el trackpad i el dit conserven la seva inèrcia pròpia) | fotograma = posició del scroll, llegida a cada refresc | només avança cap al del scroll, mai el sobrepassa ni torna enrere; amb el scroll aturat, només l'exacte (un sol canvi com a màxim) |
+| **Suau** | igual | seguiment amortit que s'estabilitza en uns 50 ms | igual |
+| **Actual** | Lenis + molla | com fins ara | el més proper |
+
+A més, en Directe i Suau el fotograma exacte i els tres següents en el sentit del moviment es
+descodifiquen abans que res; al motor C, el GOP de l'exacte es descodifica només fins a ell.
+Fora del recorregut, Lenis i totes les animacions de la web continuen igual.
+
+**Mesures** (12 gestos amb aturades d'1,1 s, endavant i enrere; entorn sense GPU). «Aturades amb
+residual»: aturades del scroll després de les quals la imatge encara ha canviat.
+
+| Escriptori, 1440p | Aturades amb residual | Canvis màx. per aturada | Fotograma exacte en moviment | Retard mitjà |
+|---|---|---|---|---|
+| Producció | 10 de 11 (i 11 de 11 després del gest, fins a 8 fotogrames i 870 ms) | 2 | 28 % | 1,3 fotogrames |
+| A · Actual | 9 de 11 (gest: fins a 8 fotogrames, 480 ms) | 1 | 39 % | 0,96 |
+| A · Suau | 3 de 12 | 1 | 75 % | 0,34 |
+| **A · Directe** | **0 de 12** | **0** | **99 %** | **0,02** |
+| B · Directe | 4 de 12 (1 de 12 a 1080p) | 1 | 86 % (98 % a 1080p) | 0,97 |
+| C · Directe | 5 de 12 (3 de 12 a 1080p) | 1 | 75 % (90 % a 1080p) | 1,6 |
+
+| Mòbil emulat, gestos tàctils | Aturades amb residual | Canvis màx. |
+|---|---|---|
+| Producció | 12 de 12 | 6 |
+| **A · Directe** | **2 de 12** | **1** (67 ms) |
+| C · Directe | 11 de 12 | 1 (descodificació de vídeo per programari) |
+
+Al mòbil, «després del gest» inclou la inèrcia pròpia del dit (la pàgina continua lliscant i la imatge
+amb ella): és el comportament natiu i es respecta.
+
+En Directe el residual de B i C ja no és el lliscament de 2–8 fotogrames sinó, com a molt, **un sol
+canvi**, i només quan el descodificador no ha arribat a temps. Aquí passa perquè la GPU i el vídeo van
+per programari; amb maquinari s'ha de comprovar al Mac i a l'iPhone amb el panell («Aturades del
+scroll amb moviment residual»).

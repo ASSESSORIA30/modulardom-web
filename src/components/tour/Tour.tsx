@@ -8,7 +8,7 @@ import { Still } from '@/components/ui/Still';
 import { href, type Dictionary, type Locale } from '@/content/i18n';
 import { PRICE_CLAIM } from '@/content/site';
 import { STATIONS, progressOf, type Station } from '@/content/tour';
-import { scrollToY } from '@/lib/scroll';
+import { setWheelSmoothing, scrollToY } from '@/lib/scroll';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 import type { TourEngineLike } from '@/lib/scrolltour/types';
 import { TourEngine, supportsAvif } from './engine';
@@ -16,7 +16,16 @@ import { TourEngine, supportsAvif } from './engine';
 gsap.registerPlugin(ScrollTrigger);
 
 /** `engine` swaps the frame engine (the test page compares several); without it, the production one runs */
-type Props = { dict: Dictionary; lang: Locale; engine?: (canvas: HTMLCanvasElement, onFirstFrame: () => void) => TourEngineLike };
+type Props = {
+  dict: Dictionary;
+  lang: Locale;
+  engine?: (canvas: HTMLCanvasElement, onFirstFrame: () => void) => TourEngineLike;
+  /**
+   * true: while the tour is on screen the page scrolls natively (no Lenis easing on the wheel) and
+   * the camera reads the scroll position every refresh. Outside the tour, the page is unchanged.
+   */
+  nativeScroll?: boolean;
+};
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const easeInOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
@@ -92,7 +101,7 @@ export function ProjectsIntro({ dict }: { dict: Dictionary }) {
   );
 }
 
-function FilmTour({ dict, lang, enabled, engine: makeEngine }: Props & { enabled: boolean }) {
+function FilmTour({ dict, lang, enabled, engine: makeEngine, nativeScroll = false }: Props & { enabled: boolean }) {
   const track = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const plate = useRef<HTMLDivElement>(null);
@@ -142,6 +151,7 @@ function FilmTour({ dict, lang, enabled, engine: makeEngine }: Props & { enabled
       const onTouch = () => engine.setInput('touch');
       window.addEventListener('wheel', onWheel, { passive: true });
       window.addEventListener('touchstart', onTouch, { passive: true });
+      if (nativeScroll) window.addEventListener('touchmove', onTouch, { passive: true });
       if (ScrollTrigger.isTouch === 1) engine.setInput('touch');
 
       // each station: a paused timeline 1 long, scrubbed by where the camera is between its frames
@@ -205,6 +215,13 @@ function FilmTour({ dict, lang, enabled, engine: makeEngine }: Props & { enabled
           engine.snap(targetT);
           o = targetO;
         }
+        if (nativeScroll) {
+          // the wheel's easing is Lenis's, a second inertia on top of the camera's: off while in the tour
+          // (checked every refresh: Lenis is created after this component, and the tour can be left either way)
+          setWheelSmoothing(!st.isActive);
+          // read where the page is now, not where it was at the last scroll event
+          read(st);
+        }
         engine.setTarget(targetT);
         engine.step(dt);
         const gap = targetO - o;
@@ -246,6 +263,8 @@ function FilmTour({ dict, lang, enabled, engine: makeEngine }: Props & { enabled
         window.clearTimeout(giveUp);
         window.removeEventListener('wheel', onWheel);
         window.removeEventListener('touchstart', onTouch);
+        window.removeEventListener('touchmove', onTouch);
+        if (nativeScroll) setWheelSmoothing(true);
         gsap.ticker.remove(frame);
         ro.disconnect();
         st.kill();
@@ -253,7 +272,7 @@ function FilmTour({ dict, lang, enabled, engine: makeEngine }: Props & { enabled
       };
     }, stage);
     return () => ctx.revert();
-  }, [enabled]);
+  }, [enabled, nativeScroll]);
 
   const jump = useCallback((i: number) => {
     const top = track.current!.getBoundingClientRect().top + window.scrollY;

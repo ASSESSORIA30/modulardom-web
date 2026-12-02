@@ -68,6 +68,18 @@ export class ImageSource implements FrameSource {
     return best;
   }
 
+  between(a: number, b: number): Ready | null {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    let best: Item | null = null;
+    for (const it of this.ready.values()) {
+      if (it.frame < lo || it.frame > hi) continue;
+      if (!best || Math.abs(it.frame - b) < Math.abs(best.frame - b)) best = it;
+    }
+    if (best) best.seen = true;
+    return best;
+  }
+
   memoryBytes() {
     let compressed = 0;
     for (const b of this.blobs.values()) compressed += b.size;
@@ -166,7 +178,10 @@ export class ImageSource implements FrameSource {
     }
     if (this.decoding.size >= this.decoders) return;
     const want: number[] = [];
-    if (s === 1 || speed === 0) want.push(frame);
+    // strict (direct scroll): the exact frame and the next few in the direction of travel come first,
+    // so that when the scroll stops the frame under it is already there
+    if (this.cam.strict) want.push(frame, frame + dir, frame + 2 * dir, frame + 3 * dir);
+    else if (s === 1 || speed === 0) want.push(frame);
     // aim a little ahead: by the time a frame is decoded the camera has moved on
     const lead = Math.min((speed * this.decodeMs) / 1000, Math.abs(goal - frame));
     const base = Math.round((frame + dir * lead) / s) * s;

@@ -32,10 +32,59 @@ export class TourStats {
   lagSum = 0;
   lagMax = 0;
   firstFrameMs = 0;
+  /**
+   * Residual motion: picture changes after the scroll has stopped (`rest`) and after the hand has
+   * stopped (`gesture`: last wheel or touch event). A stop counts once nothing has moved for 0.7 s.
+   */
+  rest = { stops: 0, withResidual: 0, frames: 0, maxFrames: 0, maxMs: 0 };
+  gesture = { stops: 0, withResidual: 0, frames: 0, maxFrames: 0, maxMs: 0 };
+  private lastGoal = -1;
+  private goalAt = 0;
+  private inputAt = 0;
+  private epScroll = { n: 0, last: 0, closed: true };
+  private epInput = { n: 0, last: 0, closed: true };
   private windowStart = 0;
   private windowFrames = 0;
   private usual = 16.7;
   private movedInWindow = false;
+
+  /** where the scroll says the picture should be */
+  goalIs(frame: number, now: number) {
+    if (frame === this.lastGoal) return;
+    this.lastGoal = frame;
+    this.goalAt = now;
+    this.epScroll = { n: 0, last: 0, closed: false };
+  }
+  /** a wheel or touch event */
+  input(now: number) {
+    this.inputAt = now;
+    this.epInput = { n: 0, last: 0, closed: false };
+  }
+  /** the scroll has moved within the last 100 ms */
+  scrolling(now: number) {
+    return now - this.goalAt < 100;
+  }
+  /** the picture on screen has changed to another frame */
+  shownChanged(now: number) {
+    // 50 ms: three refreshes with the scroll still is a stop, not a gap between two scroll events
+    if (this.goalAt && now - this.goalAt > 50) {
+      this.epScroll.n++;
+      this.epScroll.last = now;
+    }
+    if (this.inputAt && now - this.inputAt > 50) {
+      this.epInput.n++;
+      this.epInput.last = now;
+    }
+  }
+  private close(ep: { n: number; last: number; closed: boolean }, from: number, into: TourStats['rest']) {
+    ep.closed = true;
+    into.stops++;
+    if (!ep.n) return;
+    into.withResidual++;
+    into.frames += ep.n;
+    into.maxFrames = Math.max(into.maxFrames, ep.n);
+    into.maxMs = Math.max(into.maxMs, ep.last - from);
+  }
 
   decodeTook(ms: number, frames = 1) {
     this.decoded += frames;
@@ -51,6 +100,8 @@ export class TourStats {
   /** once per screen refresh */
   tick(now: number, dtMs: number, moving: boolean) {
     this.refreshes++;
+    if (!this.epScroll.closed && now - this.goalAt > 700) this.close(this.epScroll, this.goalAt, this.rest);
+    if (!this.epInput.closed && now - this.inputAt > 700 && now - this.goalAt > 700) this.close(this.epInput, this.inputAt, this.gesture);
     if (dtMs < 100) {
       this.usual += (Math.min(dtMs, this.usual * 1.2) - this.usual) * 0.02;
       if (moving && dtMs > this.usual * 1.5) this.longFrames++;

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dictionary, Locale } from '@/content/i18n';
 import { ScrollTourEngine, capabilities } from '@/lib/scrolltour/engine';
 import type { TourStats } from '@/lib/scrolltour/stats';
-import type { EngineKind, Quality, TourEngineLike } from '@/lib/scrolltour/types';
+import type { EngineKind, Motion, Quality, TourEngineLike } from '@/lib/scrolltour/types';
 import { MODULARDOM_TOUR } from './media';
 import { Tour } from './Tour';
 
@@ -11,7 +11,7 @@ import { Tour } from './Tour';
   The same tour, the same choreography, a choice of frame engine. Only this page has the selector
   and the diagnostics panel; the public site knows nothing of either.
 
-  ?engine=a|b|c|actual   ?q=1080|1440|2160   ?diag=1
+  ?engine=a|b|c|actual   ?q=1080|1440|2160   ?motion=direct|soft|current   ?diag=1
   Changing a control reloads the page, so every engine starts from an empty GPU and an empty cache.
 */
 
@@ -22,6 +22,12 @@ const ENGINES: { id: string; kind: EngineKind | null; name: string }[] = [
   { id: 'actual', kind: null, name: 'Actual (producció)' },
 ];
 const QUALITIES: Quality[] = [1080, 1440, 2160];
+/** how the picture follows the scroll (engines A, B and C) */
+const MOTIONS: { id: string; motion: Motion; name: string; native: boolean }[] = [
+  { id: 'direct', motion: 'direct', name: 'Directe', native: true },
+  { id: 'soft', motion: 'soft', name: 'Suau', native: true },
+  { id: 'current', motion: 'spring', name: 'Actual', native: false },
+];
 type WithStats = TourEngineLike & { stats: TourStats };
 type Caps = Awaited<ReturnType<typeof capabilities>>;
 
@@ -29,7 +35,7 @@ const pct = (v: number) => `${(v * 100).toFixed(1)} %`;
 const mb = (b: number) => `${(b / 1e6).toFixed(0)} MB`;
 
 export function TourLab({ dict, lang }: { dict: Dictionary; lang: Locale }) {
-  const [cfg, setCfg] = useState<{ engine: string; q: Quality; diag: boolean } | null>(null);
+  const [cfg, setCfg] = useState<{ engine: string; q: Quality; motion: string; diag: boolean } | null>(null);
   const [caps, setCaps] = useState<Caps | null>(null);
   const [, refresh] = useState(0);
   const live = useRef<WithStats | null>(null);
@@ -38,7 +44,8 @@ export function TourLab({ dict, lang }: { dict: Dictionary; lang: Locale }) {
     const p = new URLSearchParams(location.search);
     const engine = ENGINES.some((e) => e.id === p.get('engine')) ? p.get('engine')! : 'c';
     const q = (QUALITIES.find((x) => String(x) === p.get('q')) ?? 1440) as Quality;
-    setCfg({ engine, q, diag: p.get('diag') !== '0' });
+    const motion = MOTIONS.some((m) => m.id === p.get('motion')) ? p.get('motion')! : 'direct';
+    setCfg({ engine, q, motion, diag: p.get('diag') !== '0' });
     capabilities(MODULARDOM_TOUR, q).then(setCaps);
   }, []);
   useEffect(() => {
@@ -47,11 +54,12 @@ export function TourLab({ dict, lang }: { dict: Dictionary; lang: Locale }) {
     return () => window.clearInterval(t);
   }, [cfg?.diag]);
 
-  const go = (patch: Partial<{ engine: string; q: Quality; diag: boolean }>) => {
+  const go = (patch: Partial<{ engine: string; q: Quality; motion: string; diag: boolean }>) => {
     const next = { ...cfg!, ...patch };
     const p = new URLSearchParams(location.search);
     p.set('engine', next.engine);
     p.set('q', String(next.q));
+    p.set('motion', next.motion);
     p.set('diag', next.diag ? '1' : '0');
     if (next.engine === 'actual') p.set('tourtier', next.q >= 1440 ? 'hd' : 'md');
     else p.delete('tourtier');
@@ -60,14 +68,16 @@ export function TourLab({ dict, lang }: { dict: Dictionary; lang: Locale }) {
 
   const kind = ENGINES.find((e) => e.id === cfg?.engine)?.kind ?? null;
   const quality = cfg?.q ?? 1440;
+  // the production engine keeps its own behaviour: the selector applies to A, B and C
+  const feel = kind ? (MOTIONS.find((m) => m.id === cfg?.motion) ?? MOTIONS[0]) : MOTIONS[2];
   const make = useCallback(
     (canvas: HTMLCanvasElement, onFirstFrame: () => void) => {
-      const e = new ScrollTourEngine(canvas, MODULARDOM_TOUR, { kind: kind!, quality, onFirstFrame, adaptive: false });
+      const e = new ScrollTourEngine(canvas, MODULARDOM_TOUR, { kind: kind!, quality, onFirstFrame, adaptive: false, motion: feel.motion });
       live.current = e;
       (window as unknown as { __tour: unknown }).__tour = e;
       return e;
     },
-    [kind, quality],
+    [kind, quality, feel.motion],
   );
   // the production engine exposes itself with ?tourdebug; pick its counters up from there
   useEffect(() => {
@@ -98,8 +108,11 @@ export function TourLab({ dict, lang }: { dict: Dictionary; lang: Locale }) {
       ['Temps de renderització', `${s.renderMs.toFixed(2)} ms`],
       ['Temps de descodificació', `${s.decodeMs.toFixed(1)} ms/fotograma`],
       ['Fotograma actual · objectiu · en pantalla', `${s.frame} · ${s.goal} · ${s.shown}`],
+      ['Comportament', feel.name + (feel.native ? ' (scroll natiu al recorregut)' : ' (Lenis + molla)')],
       ['En moviment: exactes · veí nítid · provisionals', `${pct(sh.exact)} · ${pct(sh.held)} · ${pct(sh.proxy)}`],
-      ['Retard mitjà · màxim (fotogrames)', `${sh.meanLag.toFixed(2)} · ${s.lagMax}`],
+      ['Retard scroll → imatge: mitjà · màxim (fotogrames)', `${sh.meanLag.toFixed(2)} · ${s.lagMax}`],
+      ['Aturades del scroll amb moviment residual', `${s.rest.withResidual} de ${s.rest.stops} · ${s.rest.frames} canvis · màx ${s.rest.maxFrames} (${s.rest.maxMs.toFixed(0)} ms)`],
+      ['Aturades del gest amb moviment residual', `${s.gesture.withResidual} de ${s.gesture.stops} · màx ${s.gesture.maxFrames} canvis (${s.gesture.maxMs.toFixed(0)} ms)`],
       ['Descodificats · descartats', `${s.decoded} · ${s.dropped}`],
       ['Memòria estimada', mb(s.memoryBytes)],
       ['Recursos descarregats', `${s.requests} · ${mb(s.bytes)}`],
@@ -115,7 +128,7 @@ export function TourLab({ dict, lang }: { dict: Dictionary; lang: Locale }) {
   return (
     <>
       <main id="contingut" className="relative z-10 bg-ink">
-        <Tour key={`${cfg.engine}-${cfg.q}`} dict={dict} lang={lang} engine={kind ? make : undefined} />
+        <Tour key={`${cfg.engine}-${cfg.q}-${feel.id}`} dict={dict} lang={lang} engine={kind ? make : undefined} nativeScroll={feel.native} />
         <section className="wrap py-24 text-paper/80" data-theme="dark">
           <p className="max-w-[60ch] text-[0.9375rem]">Final del recorregut de prova. Torna enrere amb el scroll per comprovar el moviment en sentit contrari.</p>
         </section>
@@ -124,6 +137,12 @@ export function TourLab({ dict, lang }: { dict: Dictionary; lang: Locale }) {
         {ENGINES.map((e) => (
           <button key={e.id} type="button" className={chip(cfg.engine === e.id)} onClick={() => go({ engine: e.id })} data-engine={e.id}>
             {e.name}
+          </button>
+        ))}
+        <span className="mx-1 text-paper/40">|</span>
+        {MOTIONS.map((m) => (
+          <button key={m.id} type="button" className={chip(cfg.motion === m.id)} onClick={() => go({ motion: m.id })} disabled={!kind} data-motion={m.id}>
+            {m.name}
           </button>
         ))}
         <span className="mx-1 text-paper/40">|</span>

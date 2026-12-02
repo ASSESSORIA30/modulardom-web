@@ -25,7 +25,8 @@ export type VideoManifest = {
 type Variant = VideoManifest['variants'][string] & { name: string; hardware: boolean };
 
 type Item = Ready & { seen: boolean };
-type Job = { gop: number; keyOnly: boolean };
+/** a GOP to decode: whole, its key frame only, or from its key frame up to one frame (`upTo`) */
+type Job = { gop: number; keyOnly: boolean; upTo?: number };
 
 const hasWebCodecs = () => typeof VideoDecoder === 'function' && typeof EncodedVideoChunk === 'function';
 
@@ -143,6 +144,18 @@ export class VideoSource implements FrameSource {
     return best;
   }
 
+  between(a: number, b: number): Ready | null {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    let best: Item | null = null;
+    for (const it of this.ready.values()) {
+      if (it.frame < lo || it.frame > hi) continue;
+      if (!best || Math.abs(it.frame - b) < Math.abs(best.frame - b)) best = it;
+    }
+    if (best) best.seen = true;
+    return best;
+  }
+
   memoryBytes() {
     let n = this.pool.bytes;
     for (const s of this.segs.values()) n += s.byteLength;
@@ -222,6 +235,9 @@ export class VideoSource implements FrameSource {
     const here = gopOf(frame);
     const there = gopOf(goal);
     const out: Job[] = [];
+    // strict (direct scroll): the frame under the scroll first, decoding only as far as it — on a stop,
+    // that is the one picture that must arrive, and it arrives in half a GOP on average
+    if (this.cam.strict && !this.ready.has(frame) && this.segs.has(this.segOf(frame))) return { gop: here, keyOnly: false, upTo: frame };
     // how many GOPs the camera crosses while one is being decoded
     const pace = (speed / G) * (this.gopMs / 1000);
     if (pace < 0.8) {
@@ -253,7 +269,7 @@ export class VideoSource implements FrameSource {
     this.jobFrames = 0;
     const G = this.m.gop;
     const start = job.gop * G;
-    const end = job.keyOnly ? start + 1 : Math.min(start + G, this.m.count);
+    const end = job.keyOnly ? start + 1 : job.upTo !== undefined ? job.upTo + 1 : Math.min(start + G, this.m.count);
     const seg = this.segs.get(this.segOf(start))!;
     try {
       for (let i = start; i < end; i++) {
