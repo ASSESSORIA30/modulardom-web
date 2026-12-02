@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomInt } from 'node:crypto';
-import { env, leadsLive } from './env';
+import { env, formspreeLive, leadsLive } from './env';
 import type { PublicQuote } from './quote';
 import { phoneDigits, type LeadInput } from './validate';
 
@@ -84,6 +84,64 @@ export function toCrm(lead: LeadInput, quote: PublicQuote | null, reference: str
 }
 
 const recent = new Map<string, number>();
+
+/*
+  The e-mail channel: the same request, as a flat message, to ModularDom's Formspree form.
+  It is sent from this server, never from the browser, so the validation, the honeypot, the rate
+  limit and the privacy gate all apply to it, and the form's address cannot be used by a script
+  on someone else's page. No price, unit price or tariff travels in it beyond the indicative total
+  the visitor has already been shown.
+*/
+const KIND = { info: 'Informació', quote: 'Pressupost', visit: 'Visita a la casa pilot', mineral: 'MINERAL' } as const;
+export function toFormspree(p: CrmLead): Record<string, string> {
+  const cfg = p.configurator;
+  const out: Record<string, string> = {
+    _subject: `Web ModularDom · ${KIND[p.kind]} · ${p.client.display_name} · ${p.reference}`,
+    tipus: KIND[p.kind],
+    referencia: p.reference,
+    nom: p.client.display_name,
+    email: p.client.email,
+    telefon: p.client.phone ?? '',
+    municipi: p.project.municipality ?? '',
+    idioma: p.client.locale,
+    pagina: p.page ?? '',
+    data: p.capturedAt,
+    observacions: p.notes,
+  };
+  if (cfg) {
+    const i = cfg.input;
+    out.configuracio = [
+      `${i.metres} m²`, `${i.plantes ?? 1} planta/es`, `coberta ${i.coberta ?? 'plana'}`, `${i.habitacions} habitacions`, `${i.banys} banys`, `suite ${i.suite}`, `cuina ${i.cuina}`,
+      `garatge ${i.vehicles}`, i.safareig ? 'safareig' : '', ...i.installacions, ...i.extres,
+    ].filter(Boolean).join(' · ');
+    if (cfg.totalCents != null) out.total_orientatiu = `${(cfg.totalCents / 100).toFixed(2)} € (tarifa ${cfg.tariff ?? '—'})`;
+  }
+  // empty fields only add noise to the e-mail
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== ''));
+}
+
+const mailed = new Map<string, number>();
+export async function deliverFormspree(payload: CrmLead, key: string): Promise<Delivery> {
+  if (!formspreeLive()) return { delivered: false, reason: 'disabled' };
+  const now = Date.now();
+  for (const [k, t] of mailed) if (now - t > 10 * 60 * 1000) mailed.delete(k);
+  if (mailed.has(key)) return { delivered: true, duplicate: true };
+  try {
+    const res = await fetch(env.formspreeUrl!, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(toFormspree(payload)),
+      redirect: 'error',
+      signal: AbortSignal.timeout(8000),
+    });
+    if (res.status === 429) return { delivered: false, reason: 'rate' };
+    if (!res.ok) return { delivered: false, reason: 'crm_error' };
+    mailed.set(key, now);
+    return { delivered: true };
+  } catch {
+    return { delivered: false, reason: 'network' };
+  }
+}
 
 export type Delivery = { delivered: boolean; duplicate?: boolean; reason?: 'disabled' | 'crm_error' | 'network' | 'rate' };
 

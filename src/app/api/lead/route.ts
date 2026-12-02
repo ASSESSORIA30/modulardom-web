@@ -1,6 +1,6 @@
 import { env } from '@/server/env';
 import { guardPost, json } from '@/server/guard';
-import { dedupeKey, deliver, toCrm, visitorTag, webReference } from '@/server/leads';
+import { dedupeKey, deliver, deliverFormspree, toCrm, visitorTag, webReference } from '@/server/leads';
 import { clientKey } from '@/server/rate-limit';
 import { publicQuote } from '@/server/quote';
 import { getTariff } from '@/server/tariff';
@@ -8,8 +8,8 @@ import { parseLead } from '@/server/validate';
 
 /*
   POST /api/lead — every form of the site ends here.
-  Answers { delivered: true, reference } only when the CRM has accepted the lead. While the
-  integration is off it answers { delivered: false, reason: 'disabled' } and the page says so:
+  Answers { delivered: true, reference } only when the CRM or the e-mail channel (Formspree) has
+  accepted the request. While both are off it answers { delivered: false, reason: 'disabled' } and the page says so:
   nobody is told a request was received when it was not.
 */
 export async function POST(req: Request) {
@@ -25,8 +25,18 @@ export async function POST(req: Request) {
   const tariff = lead.config && env.pricingPublic ? await getTariff() : null;
   const quote = tariff && lead.config ? publicQuote(tariff.params, tariff.number, lead.config) : null;
   const reference = webReference();
-  const result = await deliver(toCrm(lead, quote, reference, new Date(), visitorTag(clientKey(req))), dedupeKey(lead));
+  const payload = toCrm(lead, quote, reference, new Date(), visitorTag(clientKey(req)));
+  const key = dedupeKey(lead);
+  // two channels: the CRM (client, opportunity, follow-up) and an e-mail to ModularDom through Formspree.
+  // The request counts as received when at least one of them has accepted it.
+  const crm = await deliver(payload, key);
   // the CRM keeps the durable limit (per visitor, in its database); the form already knows how to say it
-  if (result.reason === 'rate') return json(429, { error: 'rate' }, { 'Retry-After': '3600' });
-  return json(result.delivered ? 200 : 202, { ...result, ...(result.delivered ? { reference } : {}) });
+  if (crm.reason === 'rate') return json(429, { error: 'rate' }, { 'Retry-After': '3600' });
+  // a repeat the CRM has already seen is not e-mailed again
+  const mail = crm.delivered && crm.duplicate ? crm : await deliverFormspree(payload, key);
+  const delivered = crm.delivered || mail.delivered;
+  const result = delivered
+    ? { delivered: true, ...(crm.duplicate || (!crm.delivered && mail.duplicate) ? { duplicate: true } : {}) }
+    : { delivered: false, reason: crm.reason === 'disabled' ? mail.reason : crm.reason };
+  return json(delivered ? 200 : 202, { ...result, ...(delivered ? { reference } : {}) });
 }

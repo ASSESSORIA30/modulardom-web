@@ -11,6 +11,7 @@ servidor (Vercel → Settings → Environment Variables), mai amb codi que arrib
 | `CRM_LEAD_SECRET` | Secret compartit per signar cada lead (HMAC-SHA256). | buit |
 | `CRM_LEADS_ENABLED` | `true` per enviar leads de debò. Calen les dues anteriors. | apagat |
 | `CRM_PROTECTION_BYPASS` | Només per a proves contra una previsualització del CRM protegida per Vercel (capçalera `x-vercel-protection-bypass`). | buit |
+| `FORMSPREE_URL` | Formulari de Formspree que envia per correu cada sol·licitud a ModularDom. El servidor hi envia; el navegador mai. `off` l'apaga. | `https://formspree.io/f/mkopwkyo` |
 | `ADMIN_TOKEN` | Token per a `/api/admin/tariff`. Sense ell, la ruta respon 404. | buit |
 | `SITE_URL` | Adreça pública (canonical, sitemap, dades estructurades). | la de Vercel |
 | `SITE_INDEXABLE` | `true` només a producció: treu el `noindex` i obre `robots.txt`. | apagat |
@@ -46,18 +47,23 @@ de leads activa. Si en falta cap, el botó no lliura cap PDF i el visitant veu q
 A producció, a més, cal la política de privacitat publicada (vegeu a sota). Les rutes del CRM
 (`/api/web/quotes`, `/pdf`, `/recover`, `/visit`) es dedueixen de `CRM_LEAD_URL`: no hi ha cap variable nova.
 
+## Correu de les sol·licituds (Formspree)
+
+Cada formulari (`/api/lead`: informació, pressupost, visita, MINERAL) s'envia a dos canals: el CRM i
+un correu a ModularDom a través de Formspree. La sol·licitud es dona per rebuda quan almenys un dels
+dos l'ha acceptada; si cap ho fa, el visitant veu que no s'ha enviat. Una repetició no s'envia dues
+vegades. La descàrrega del pressupost continua necessitant el CRM (hi desa el PDF i l'historial).
+
+Formspree és un encarregat de tractament més (rep nom, correu i telèfon): ha de constar a la política
+de privacitat, i passa pel mateix interruptor (`PRIVACY_POLICY.published`). Al panell de Formspree, el reCAPTCHA del formulari ha
+d'estar desactivat (l'enviament és de servidor a servidor; l'antispam ja el fa la web).
+
 ## Privacitat
 
-Les pàgines de privacitat, avís legal i galetes són a `src/content/legal.ts` (CA/ES), accessibles
-al peu i als formularis. Mentre `PRIVACY_POLICY.published` sigui `false` a `src/content/site.ts`,
-**producció no envia cap formulari al CRM**, encara que les variables estiguin posades. Les
-previsualitzacions sí, amb dades fictícies. Abans d'activar l'interruptor, direcció ha de validar
-els textos, els contractes d'encàrrec amb Vercel i Supabase, els mecanismes de transferència,
-els criteris de conservació i el procediment d'exercici de drets i supressió. Verificar també
-els accessos dels rols i el comportament real de galetes/emmagatzematge al domini final.
-No activar Analytics, píxels ni altres tecnologies no necessàries fins que hi hagi un gestor
-que bloquegi aquestes tecnologies abans del consentiment, amb acceptació i rebuig equivalents.
-Fonts: BORME-A-2026-62-25 (31/03/2026), RGPD art. 13, LSSI art. 10 i 22 i Guia de galetes AEPD.
+`PRIVACY_POLICY.published` és `true` des del 2 de desembre de 2026, per decisió de ModularDom:
+producció ja pot enviar formularis al CRM i a Formspree. Posar-lo a `false` torna a tancar els dos
+canals alhora. La política (`src/content/legal.ts`) anomena Vercel, Supabase i Formspree com a
+proveïdors.
 
 ## Recursos pendents del client
 
