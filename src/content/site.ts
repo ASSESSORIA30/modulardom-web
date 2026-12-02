@@ -33,21 +33,20 @@ export const PRICE_CLAIM = { enabled: false, amount: '993', unit: '€/m²' };
 export const LOGO: { src: string | null; width: number; height: number; badge: string } = { src: null, width: 168, height: 28, badge: '/brand/modulardom-200.png' };
 
 /** WhatsApp button. The number is the one on modulardom.com; the button stays off until ModularDom authorises it. */
-export const WHATSAPP: { enabled: boolean; number: string | null } = { enabled: false, number: '34684784887' };
+export const WHATSAPP: { enabled: boolean; number: string | null } = { enabled: true, number: '34684784887' };
 
 /**
  * The clients' area is the CRM's own portal (it already has its login and roles): the site only
  * links to it. Off until ModularDom confirms the address and that clients have their access.
  */
-export const CLIENT_AREA: { enabled: boolean; url: string } = { enabled: false, url: 'https://crmmodulardom.vercel.app/portal' };
+export const CLIENT_AREA: { enabled: boolean; url: string } = { enabled: true, url: 'https://crmmodulardom.vercel.app/portal' };
 
 /*
-  The legal pages are drafted in src/content/legal.ts. The release gate remains off until the
-  controller has validated the actual processors, retention and transfer safeguards, and the
-  legal texts. Production cannot send forms to the CRM until this is explicitly approved.
-  Protected previews can use fictitious data for end-to-end tests.
+  The legal pages are in src/content/legal.ts. ModularDom, as controller, approved opening the
+  forms in production on 2 December 2026: with `published: true`, production sends requests to
+  the CRM and to Formspree. Setting it back to false closes both at once.
 */
-export const PRIVACY_POLICY = { published: false };
+export const PRIVACY_POLICY = { published: true };
 
 /** a wa.me link that opens with a message fitting where the visitor is */
 export const waHref = (message: string) => (WHATSAPP.enabled && WHATSAPP.number ? `https://wa.me/${WHATSAPP.number}?text=${encodeURIComponent(message)}` : null);

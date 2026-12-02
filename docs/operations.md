@@ -55,22 +55,15 @@ dos l'ha acceptada; si cap ho fa, el visitant veu que no s'ha enviat. Una repeti
 vegades. La descàrrega del pressupost continua necessitant el CRM (hi desa el PDF i l'historial).
 
 Formspree és un encarregat de tractament més (rep nom, correu i telèfon): ha de constar a la política
-de privacitat. Per això passa pel mateix bloqueig: a producció no s'hi envia res fins que
-`PRIVACY_POLICY.published` sigui `true`. Al panell de Formspree, el reCAPTCHA del formulari ha
+de privacitat, i passa pel mateix interruptor (`PRIVACY_POLICY.published`). Al panell de Formspree, el reCAPTCHA del formulari ha
 d'estar desactivat (l'enviament és de servidor a servidor; l'antispam ja el fa la web).
 
 ## Privacitat
 
-Les pàgines de privacitat, avís legal i galetes són a `src/content/legal.ts` (CA/ES), accessibles
-al peu i als formularis. Mentre `PRIVACY_POLICY.published` sigui `false` a `src/content/site.ts`,
-**producció no envia cap formulari al CRM**, encara que les variables estiguin posades. Les
-previsualitzacions sí, amb dades fictícies. Abans d'activar l'interruptor, direcció ha de validar
-els textos, els contractes d'encàrrec amb Vercel i Supabase, els mecanismes de transferència,
-els criteris de conservació i el procediment d'exercici de drets i supressió. Verificar també
-els accessos dels rols i el comportament real de galetes/emmagatzematge al domini final.
-No activar Analytics, píxels ni altres tecnologies no necessàries fins que hi hagi un gestor
-que bloquegi aquestes tecnologies abans del consentiment, amb acceptació i rebuig equivalents.
-Fonts: BORME-A-2026-62-25 (31/03/2026), RGPD art. 13, LSSI art. 10 i 22 i Guia de galetes AEPD.
+`PRIVACY_POLICY.published` és `true` des del 2 de desembre de 2026, per decisió de ModularDom:
+producció ja pot enviar formularis al CRM i a Formspree. Posar-lo a `false` torna a tancar els dos
+canals alhora. La política (`src/content/legal.ts`) anomena Vercel, Supabase i Formspree com a
+proveïdors.
 
 ## Recursos pendents del client
 
