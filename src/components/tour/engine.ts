@@ -1,4 +1,5 @@
 import { TOUR, focusAt, frameAt, tourUrl, type Tier } from '@/content/tour';
+import { TourStats } from '@/lib/scrolltour/stats';
 
 /*
   TourEngine — one long frame sequence on one canvas.
@@ -59,6 +60,10 @@ export class TourEngine {
   shownProxy = false;
   /** the size being scrubbed */
   tier: Scrub = 'md';
+  /** counters only (what was shown, how often a proxy): they change nothing; the test page reads them */
+  readonly stats = new TourStats();
+  private born = performance.now();
+  private lastStep = 0;
   private v = 0;
   private target = 0;
   private omega = OMEGA.wheel;
@@ -195,6 +200,11 @@ export class TourEngine {
   /** advance the camera by dt seconds and draw if anything changed */
   step(dt: number) {
     if (this.dead) return;
+    const now = performance.now();
+    this.stats.tick(now, this.lastStep ? now - this.lastStep : 16.7, this.p !== this.target || this.v !== 0);
+    this.lastStep = now;
+    this.stats.frame = this.frame;
+    this.stats.goal = frameAt(this.target);
     const d = this.p - this.target;
     if (d !== 0 || this.v !== 0) {
       // critically damped spring, integrated exactly: stable at any frame rate
@@ -236,6 +246,10 @@ export class TourEngine {
       this.dirty = true;
     }
     if (this.dirty || this.hd) this.draw();
+    // every refresh while the camera moves: what kind of picture is on screen (counters only)
+    if ((this.p !== this.target || this.v !== 0) && this.shown >= 0) {
+      this.stats.showed(this.shownProxy ? 'proxy' : this.shown === this.frame ? 'exact' : 'held', true, Math.abs(this.shown - this.frame));
+    }
   }
 
   destroy() {
@@ -588,6 +602,13 @@ export class TourEngine {
     this.drawn = key;
     this.shown = got.frame;
     this.shownProxy = got.proxy;
+    this.stats.shown = got.frame;
+    this.stats.engine = 'Actual · Canvas 2D amb proxies';
+    this.stats.source = `AVIF ${TOUR.tiers[this.tier].w}×${TOUR.tiers[this.tier].h}${this.refineAtRest ? ' (2560 en repòs)' : ''}`;
+    this.stats.renderer = 'Canvas 2D';
+    this.stats.canvas = { w: canvas.width, h: canvas.height, dpr: window.devicePixelRatio || 1 };
+    this.stats.decodeMs = this.decodeMs;
+    this.stats.showed(got.proxy ? 'proxy' : got.frame === this.frame ? 'exact' : 'held', false, 0);
     ctx.imageSmoothingQuality = this.speed === 0 ? 'high' : 'medium';
     if (fade < 1) this.blit(got.img, got.frame);
     if (hd) {
@@ -598,6 +619,7 @@ export class TourEngine {
     }
     if (!this.first) {
       this.first = true;
+      this.stats.firstFrameMs = performance.now() - this.born;
       this.onFirstFrame();
       this.pumpProxies();
       if (this.refineAtRest) this.restTimer = window.setTimeout(() => this.refine(), REST_MS * 4);

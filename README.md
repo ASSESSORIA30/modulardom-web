@@ -77,3 +77,9 @@ Si es regeneren fotogrames, incrementa `TOUR_VERSION` a `src/content/tour.ts` (m
 
 Vercel detecta Next.js sense configuració. Les pàgines porten `noindex` fins al llançament
 (`src/app/[lang]/layout.tsx`). Branques: `main` = V1, `redesign/cinematic-v2`, `-v3` (base aprovada), `-v4`.
+
+## Recorregut UltraSharp (branca de proves)
+
+Tres motors comparables del mateix recorregut a `/ca/lab/tour`. Diagnòstic i resultats:
+`docs/tour-ultrasharp.md`. Motor reutilitzable: `docs/scrolltour.md`. Vídeo del recorregut per al
+motor C: `node scripts/build-tour-video.mjs` (escriu `public/tourv/`).

@@ -10,11 +10,13 @@ import { PRICE_CLAIM } from '@/content/site';
 import { STATIONS, progressOf, type Station } from '@/content/tour';
 import { scrollToY } from '@/lib/scroll';
 import { useReducedMotion } from '@/lib/useReducedMotion';
+import type { TourEngineLike } from '@/lib/scrolltour/types';
 import { TourEngine, supportsAvif } from './engine';
 
 gsap.registerPlugin(ScrollTrigger);
 
-type Props = { dict: Dictionary; lang: Locale };
+/** `engine` swaps the frame engine (the test page compares several); without it, the production one runs */
+type Props = { dict: Dictionary; lang: Locale; engine?: (canvas: HTMLCanvasElement, onFirstFrame: () => void) => TourEngineLike };
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const easeInOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
@@ -90,7 +92,7 @@ export function ProjectsIntro({ dict }: { dict: Dictionary }) {
   );
 }
 
-function FilmTour({ dict, lang, enabled }: Props & { enabled: boolean }) {
+function FilmTour({ dict, lang, enabled, engine: makeEngine }: Props & { enabled: boolean }) {
   const track = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const plate = useRef<HTMLDivElement>(null);
@@ -130,9 +132,9 @@ function FilmTour({ dict, lang, enabled }: Props & { enabled: boolean }) {
         } else gsap.set([el.rail, el.hint], { autoAlpha: 1 });
       };
 
-      const engine = new TourEngine(el.canvas, open);
+      const engine: TourEngineLike = makeEngine ? makeEngine(el.canvas, open) : new TourEngine(el.canvas, open);
       // ?tourdebug exposes the engine to the console and to the Playwright checks
-      if (location.search.includes('tourdebug')) (window as unknown as { __tour: TourEngine }).__tour = engine;
+      if (location.search.includes('tourdebug')) (window as unknown as { __tour: TourEngineLike }).__tour = engine;
       const giveUp = window.setTimeout(open, 6000); // never hold the page behind a slow network
 
       // the camera answers a finger and a wheel differently (see engine)
