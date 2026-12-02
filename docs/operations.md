@@ -11,6 +11,7 @@ servidor (Vercel → Settings → Environment Variables), mai amb codi que arrib
 | `CRM_LEAD_SECRET` | Secret compartit per signar cada lead (HMAC-SHA256). | buit |
 | `CRM_LEADS_ENABLED` | `true` per enviar leads de debò. Calen les dues anteriors. | apagat |
 | `CRM_PROTECTION_BYPASS` | Només per a proves contra una previsualització del CRM protegida per Vercel (capçalera `x-vercel-protection-bypass`). | buit |
+| `FORMSPREE_URL` | Formulari de Formspree que envia per correu cada sol·licitud a ModularDom. El servidor hi envia; el navegador mai. `off` l'apaga. | `https://formspree.io/f/mkopwkyo` |
 | `ADMIN_TOKEN` | Token per a `/api/admin/tariff`. Sense ell, la ruta respon 404. | buit |
 | `SITE_URL` | Adreça pública (canonical, sitemap, dades estructurades). | la de Vercel |
 | `SITE_INDEXABLE` | `true` només a producció: treu el `noindex` i obre `robots.txt`. | apagat |
@@ -45,6 +46,18 @@ Calen les tres coses alhora: tarifa publicada (`CRM_TARIFF_URL`), `PRICING_PUBLI
 de leads activa. Si en falta cap, el botó no lliura cap PDF i el visitant veu que no s'ha enviat res.
 A producció, a més, cal la política de privacitat publicada (vegeu a sota). Les rutes del CRM
 (`/api/web/quotes`, `/pdf`, `/recover`, `/visit`) es dedueixen de `CRM_LEAD_URL`: no hi ha cap variable nova.
+
+## Correu de les sol·licituds (Formspree)
+
+Cada formulari (`/api/lead`: informació, pressupost, visita, MINERAL) s'envia a dos canals: el CRM i
+un correu a ModularDom a través de Formspree. La sol·licitud es dona per rebuda quan almenys un dels
+dos l'ha acceptada; si cap ho fa, el visitant veu que no s'ha enviat. Una repetició no s'envia dues
+vegades. La descàrrega del pressupost continua necessitant el CRM (hi desa el PDF i l'historial).
+
+Formspree és un encarregat de tractament més (rep nom, correu i telèfon): ha de constar a la política
+de privacitat. Per això passa pel mateix bloqueig: a producció no s'hi envia res fins que
+`PRIVACY_POLICY.published` sigui `true`. Al panell de Formspree, el reCAPTCHA del formulari ha
+d'estar desactivat (l'enviament és de servidor a servidor; l'antispam ja el fa la web).
 
 ## Privacitat
 

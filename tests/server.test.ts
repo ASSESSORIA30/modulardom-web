@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dedupeKey, toCrm, webReference } from '@/server/leads';
+import { dedupeKey, toCrm, toFormspree, webReference } from '@/server/leads';
 import { publicQuote } from '@/server/quote';
 import { _reset, allow } from '@/server/rate-limit';
 import { isTariff } from '@/server/tariff';
@@ -134,6 +134,26 @@ describe('leads for the CRM', () => {
     const refs = new Set(Array.from({ length: 200 }, () => webReference(new Date(now))));
     expect(refs.size).toBeGreaterThan(195);
     expect([...refs][0]).toMatch(/^W\d{6}-[A-Z2-9]{4}$/);
+  });
+});
+
+describe('e-mail channel (Formspree)', () => {
+  it('turns a request into a flat message without empty fields or working figures', () => {
+    const parsed = (parseLead(form, now) as { lead: Parameters<typeof toCrm>[0] }).lead;
+    const m = toFormspree(toCrm(parsed, null, 'W000000-TEST', new Date(now)));
+    expect(m).toMatchObject({ tipus: 'Pressupost', referencia: 'W000000-TEST', nom: 'Anna Prova', email: 'anna@example.com' });
+    expect(m._subject).toContain('W000000-TEST');
+    expect(m.configuracio).toContain('180 m²');
+    expect(Object.values(m).every((v) => typeof v === 'string' && v !== '')).toBe(true);
+    expect(JSON.stringify(m)).not.toMatch(/unitPrice|preu_m2|visitor/);
+    expect(m).not.toHaveProperty('total_orientatiu');
+  });
+  it('only ever posts to a Formspree form address', async () => {
+    const { formspree } = await import('@/server/env');
+    expect(formspree(undefined)).toBe('https://formspree.io/f/mkopwkyo');
+    expect(formspree('https://formspree.io/f/abcdwxyz')).toBe('https://formspree.io/f/abcdwxyz');
+    expect(formspree('off')).toBeNull();
+    expect(formspree('https://evil.example/f/mkopwkyo')).toBeNull();
   });
 });
 
