@@ -81,8 +81,9 @@ or the picture inherits a second inertia.
 | `maxDpr` | 3 | cap on canvas pixel density |
 | `onFirstFrame` | — | the first frame is on screen (fade the poster out) |
 
-`chooseTier`: landscape → the tallest size ≤ `quality`; portrait → the smallest portrait size at least as
-wide as the screen's device pixels; data saver, slow line or ≤ 2 GB → the smallest.
+`chooseTier`: desktop (landscape canvas ≥ 1024 px) → the tallest landscape size ≤ `quality`; elsewhere →
+the smallest size that fills the canvas's device pixels without enlarging the picture (portrait sizes for
+portrait canvases); data saver, slow line or ≤ 2 GB → the smallest.
 
 Stops: `stopProgress(p, stop)`, `currentStop(p, stops)`, `stopsFromFrames(stops, engine.progressOf)`.
 Accessibility: `prefersReducedMotion()`, `supportsFormat()`, `canRun()` → show stills instead.

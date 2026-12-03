@@ -109,7 +109,14 @@ describe('size choice', () => {
   });
   it('portrait: as wide as the screen’s pixels, no wider', () => {
     expect(chooseTier(s({ cssW: 393, cssH: 852, dpr: 3, portrait: true }), TIERS, 1440)).toBe('sp');
-    expect(chooseTier(s({ cssW: 412, cssH: 915, dpr: 2, portrait: true }), TIERS, 1440)).toBe('sm');
+    expect(chooseTier(s({ cssW: 360, cssH: 780, dpr: 1.5, portrait: true }), TIERS, 1440)).toBe('sm');
+    expect(chooseTier(s({ cssW: 412, cssH: 915, dpr: 2, portrait: true }), TIERS, 1440)).toBe('sp');
+  });
+  it('a 4:3 picture in a square phone frame: the size that fills it', () => {
+    const FA = { lg: { w: 1660, h: 1244 }, sm: { w: 1080, h: 810 } };
+    expect(chooseTier(s({ cssW: 355, cssH: 355, dpr: 3 }), FA, 1440)).toBe('lg');
+    expect(chooseTier(s({ cssW: 300, cssH: 300, dpr: 2 }), FA, 1440)).toBe('sm');
+    expect(chooseTier(s({ cssW: 1300, cssH: 900, dpr: 1 }), FA, 1440)).toBe('lg');
   });
   it('saving data or little memory: the smallest', () => {
     expect(chooseTier(s({ saveData: true }), TIERS, 1440)).toBe('md');

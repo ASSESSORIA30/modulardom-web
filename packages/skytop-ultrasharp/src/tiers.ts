@@ -16,23 +16,30 @@ export function readScreen(cssW: number, cssH: number): Screen {
 
 /**
  * The default choice of size.
- *   landscape  the tallest landscape size not above `quality` (the reference quality, 1440 by default)
- *   portrait   the smallest portrait size at least as wide as the screen's device pixels, so a
- *              dense phone gets a sharp picture and a modest one does not decode more than it can show
- *   either     data saver, a slow line or ≤ 2 GB of memory: the smallest size of that orientation
+ *   desktop    (a landscape canvas at least 1024 px wide) the tallest landscape size not above
+ *              `quality`: the reference quality, 1440 by default
+ *   elsewhere  the smallest size that fills the canvas without enlarging the picture (object-fit:
+ *              cover, device pixels), so a dense phone gets a sharp picture and a modest one does
+ *              not decode more than it can show; the largest if none fills it
+ *   always     portrait canvases use portrait sizes when there are any; data saver, a slow line or
+ *              ≤ 2 GB of memory: the smallest size
  */
 export function chooseTier(s: Screen, tiers: Record<string, Tier>, quality: number): string {
   const all = Object.entries(tiers);
   const same = all.filter(([, t]) => t.h > t.w === s.portrait);
   const pool = same.length ? same : all;
-  const byW = [...pool].sort((a, b) => a[1].w - b[1].w);
-  if (s.saveData || s.memoryGB <= 2) return byW[0][0];
-  if (s.portrait) {
-    const need = Math.min(s.cssW * s.dpr, 4096);
-    return (byW.find(([, t]) => t.w >= need * 0.95) ?? byW[byW.length - 1])[0];
+  // `quality` caps landscape sizes only (it is a desktop height)
+  const capped = pool.filter(([, t]) => t.h > t.w || t.h <= quality);
+  const byArea = [...(capped.length ? capped : pool)].sort((a, b) => a[1].w * a[1].h - b[1].w * b[1].h);
+  if (s.saveData || s.memoryGB <= 2) return byArea[0][0];
+  if (!s.portrait && s.cssW >= 1024) {
+    const land = byArea.filter(([, t]) => t.w >= t.h);
+    if (land.length) return land[land.length - 1][0];
   }
-  const fit = byW.filter(([, t]) => t.h <= quality);
-  return (fit.length ? fit[fit.length - 1] : byW[0])[0];
+  const w = s.cssW * s.dpr;
+  const h = s.cssH * s.dpr;
+  const fills = byArea.find(([, t]) => Math.max(w / t.w, h / t.h) <= 1.05);
+  return (fills ?? byArea[byArea.length - 1])[0];
 }
 
 /** memory for decoded frames: enough for a run ahead of the camera, within what the device can spare */
