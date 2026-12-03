@@ -8,12 +8,14 @@ import { Still } from '@/components/ui/Still';
 import { href, type Dictionary, type Locale } from '@/content/i18n';
 import { PRICE_CLAIM } from '@/content/site';
 import { STATIONS, progressOf, type Station } from '@/content/tour';
-import { scrollToY } from '@/lib/scroll';
+import { setWheelSmoothing, scrollToY } from '@/lib/scroll';
 import { useReducedMotion } from '@/lib/useReducedMotion';
-import { TourEngine, supportsAvif } from './engine';
+import { UltraSharpEngine, supportsFormat } from '@skytop/ultrasharp';
+import { MODULARDOM_SEQUENCE } from './media';
 
 gsap.registerPlugin(ScrollTrigger);
 
+/** `engine` swaps the frame engine (the test page compares several); without it, the production one runs */
 type Props = { dict: Dictionary; lang: Locale };
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -24,7 +26,7 @@ export function Tour(props: Props) {
   const reduced = useReducedMotion();
   const [avif, setAvif] = useState<boolean | null>(null);
   useEffect(() => {
-    supportsAvif().then(setAvif);
+    supportsFormat('avif').then(setAvif);
   }, []);
   if (reduced || avif === false) return <StillTour {...props} />;
   return <FilmTour {...props} enabled={avif === true} />;
@@ -90,6 +92,14 @@ export function ProjectsIntro({ dict }: { dict: Dictionary }) {
   );
 }
 
+/*
+  The tour runs on the SkyTop UltraSharp engine (packages/skytop-ultrasharp), direct mode: the frame
+  is the scroll position, read every refresh; only full-resolution frames are drawn; once the
+  scroll stops the picture does not move again unless its exact frame arrives late (once at most).
+  While the tour is on screen Lenis does not ease the wheel: one motion only, the page's.
+*/
+const nativeScroll = true;
+
 function FilmTour({ dict, lang, enabled }: Props & { enabled: boolean }) {
   const track = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -130,9 +140,9 @@ function FilmTour({ dict, lang, enabled }: Props & { enabled: boolean }) {
         } else gsap.set([el.rail, el.hint], { autoAlpha: 1 });
       };
 
-      const engine = new TourEngine(el.canvas, open);
+      const engine = new UltraSharpEngine({ canvas: el.canvas, sequence: MODULARDOM_SEQUENCE, quality: 1440, onFirstFrame: open });
       // ?tourdebug exposes the engine to the console and to the Playwright checks
-      if (location.search.includes('tourdebug')) (window as unknown as { __tour: TourEngine }).__tour = engine;
+      if (location.search.includes('tourdebug')) (window as unknown as { __tour: UltraSharpEngine }).__tour = engine;
       const giveUp = window.setTimeout(open, 6000); // never hold the page behind a slow network
 
       // the camera answers a finger and a wheel differently (see engine)
@@ -140,6 +150,7 @@ function FilmTour({ dict, lang, enabled }: Props & { enabled: boolean }) {
       const onTouch = () => engine.setInput('touch');
       window.addEventListener('wheel', onWheel, { passive: true });
       window.addEventListener('touchstart', onTouch, { passive: true });
+      if (nativeScroll) window.addEventListener('touchmove', onTouch, { passive: true });
       if (ScrollTrigger.isTouch === 1) engine.setInput('touch');
 
       // each station: a paused timeline 1 long, scrubbed by where the camera is between its frames
@@ -203,6 +214,13 @@ function FilmTour({ dict, lang, enabled }: Props & { enabled: boolean }) {
           engine.snap(targetT);
           o = targetO;
         }
+        if (nativeScroll) {
+          // the wheel's easing is Lenis's, a second inertia on top of the camera's: off while in the tour
+          // (checked every refresh: Lenis is created after this component, and the tour can be left either way)
+          setWheelSmoothing(!st.isActive);
+          // read where the page is now, not where it was at the last scroll event
+          read(st);
+        }
         engine.setTarget(targetT);
         engine.step(dt);
         const gap = targetO - o;
@@ -244,6 +262,8 @@ function FilmTour({ dict, lang, enabled }: Props & { enabled: boolean }) {
         window.clearTimeout(giveUp);
         window.removeEventListener('wheel', onWheel);
         window.removeEventListener('touchstart', onTouch);
+        window.removeEventListener('touchmove', onTouch);
+        if (nativeScroll) setWheelSmoothing(true);
         gsap.ticker.remove(frame);
         ro.disconnect();
         st.kill();

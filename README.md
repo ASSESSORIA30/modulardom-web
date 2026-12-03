@@ -77,3 +77,9 @@ Si es regeneren fotogrames, incrementa `TOUR_VERSION` a `src/content/tour.ts` (m
 
 Vercel detecta Next.js sense configuració. Les pàgines porten `noindex` fins al llançament
 (`src/app/[lang]/layout.tsx`). Branques: `main` = V1, `redesign/cinematic-v2`, `-v3` (base aprovada), `-v4`.
+
+## Recorregut UltraSharp
+
+La portada fa servir el SkyTop UltraSharp Engine (`packages/skytop-ultrasharp`, mode directe): fotograma
+lligat al scroll, sempre a resolució completa. Vegeu `docs/scrolltour.md` i `docs/tour-ultrasharp.md`.
+Prova de moviment: `node packages/skytop-ultrasharp/testing/residual.mjs "http://localhost:3000/ca?tourdebug=1" --global=__tour`.
