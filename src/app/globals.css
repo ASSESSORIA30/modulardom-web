@@ -727,3 +727,43 @@ a {
   --btn-fill: var(--color-gold);
   --btn-fg-hover: var(--color-ink);
 }
+
+
+/* Global WhatsApp: clear of the mobile dock, progress rail and navigation dialog. */
+.floating-whatsapp {
+  position: fixed;
+  z-index: 35;
+  right: max(1rem, env(safe-area-inset-right, 0px));
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  width: 3.5rem;
+  height: 3.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 0.9);
+  background: #087f3c;
+  color: #fff;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.32);
+}
+.floating-whatsapp:hover { background: #066b32; }
+.floating-whatsapp:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px #087f3c;
+}
+@media (max-width: 47.99rem) {
+  .floating-whatsapp[data-docked='true'] {
+    bottom: calc(var(--dock-h) + 0.75rem);
+  }
+}
+@media (max-width: 55.99rem) {
+  body:has(.floating-whatsapp) .tour-rail {
+    right: calc(var(--edge) + 3.75rem);
+  }
+}
+@media (min-width: 56rem) {
+  .floating-whatsapp {
+    right: max(1.5rem, env(safe-area-inset-right, 0px));
+    bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}

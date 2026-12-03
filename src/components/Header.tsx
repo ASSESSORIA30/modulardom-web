@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { LOCALES, MENU, NAV, href, type Dictionary, type Locale } from '@/content/i18n';
-import { CLIENT_AREA, LOGO } from '@/content/site';
+import { CLIENT_AREA, LOGO, waHref } from '@/content/site';
 import { stopScroll } from '@/lib/scroll';
 
 type Props = { dict: Dictionary; lang: Locale };
@@ -78,6 +78,7 @@ export function Header({ dict, lang }: Props) {
   const here = NAV.find((n) => n.slug[lang] === slug);
   const other = (l: Locale) => (here ? href(l, here.key) : `/${l}`);
   const tone = open || !light ? 'text-paper' : 'text-ink';
+  const whatsapp = waHref(dict.whatsapp.general);
 
   const languages = (
     <ul className="flex items-center text-[0.875rem]" aria-label={dict.ui.language}>
@@ -189,6 +190,23 @@ export function Header({ dict, lang }: Props) {
           </div>
         </div>
       </div>
+
+      {/* Global contact shortcut, outside the cinematic canvas and above the mobile dock. */}
+      {whatsapp && !open && (
+        <a
+          href={whatsapp}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={dict.ui.whatsapp}
+          title={dict.ui.whatsapp}
+          className="floating-whatsapp"
+          data-docked={docked ? 'true' : 'false'}
+        >
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.198.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.447-.52.149-.174.198-.298.297-.497.099-.198.05-.372-.025-.521-.074-.149-.669-1.612-.916-2.208-.242-.58-.487-.501-.67-.511-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.273.298-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.095 3.2 5.076 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347M12.04 21.785h-.004a9.87 9.87 0 0 1-5.032-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.245c.002-5.45 4.436-9.883 9.889-9.883a9.82 9.82 0 0 1 6.988 2.9 9.82 9.82 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.29A11.815 11.815 0 0 0 12.04 0C5.48 0 .141 5.338.138 11.9c0 2.097.548 4.144 1.59 5.948L.038 24l6.304-1.653a11.9 11.9 0 0 0 5.694 1.45h.005c6.559 0 11.9-5.339 11.902-11.9a11.82 11.82 0 0 0-3.49-8.413"/>
+          </svg>
+        </a>
+      )}
 
       {/* phone: the two actions sit at the thumb, on glass, above the home indicator */}
       <div
