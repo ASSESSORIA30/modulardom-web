@@ -1,10 +1,9 @@
 # Recorregut UltraSharp: diagnòstic, tres motors i resultats
 
-Branca `feature/tour-ultrasharp`. La web pública no canvia: el recorregut de la portada continua
-amb el motor de producció. Els motors nous només es veuen a la pàgina de proves.
-
-**Pàgina de proves:** `/ca/lab/tour` (o `/es/lab/tour`), no indexada ni enllaçada.
-`?engine=a|b|c|actual` · `?q=1080|1440|2160` · `?diag=1`.
+**Decisió (3/12/2026): aprovat el motor A — Canvas 2D UltraSharp en mode Directe.** Ara és el motor de la
+portada a `feature/tour-ultrasharp`, convertit en el paquet `packages/skytop-ultrasharp`. Els motors B i C,
+el comparador `/lab/tour` i el vídeo del recorregut són a la branca `experiment/tour-engines-abc`.
+Aquest document recull l'estudi que va portar a la decisió.
 
 ## 1. Per què es veia borrós
 
@@ -178,3 +177,14 @@ En Directe el residual de B i C ja no és el lliscament de 2–8 fotogrames sin�
 canvi**, i només quan el descodificador no ha arribat a temps. Aquí passa perquè la GPU i el vídeo van
 per programari; amb maquinari s'ha de comprovar al Mac i a l'iPhone amb el panell («Aturades del
 scroll amb moviment residual»).
+
+## 9. Versió candidata (motor A Directe a la portada)
+
+- Escriptori: 2560 × 1440 (referència 1440p). Mòbil: 1216 × 2160 en pantalles denses (retall vertical a
+  l'alçada completa de l'original, sense ampliar) i 864 × 1536 en la resta, o amb poca memòria o estalvi de dades.
+- Sense proxies ni vídeo: fora `public/tour/xs`, `xp` i `public/tourv`.
+- Prova de moviment (`packages/skytop-ultrasharp/testing/residual.mjs`, portada amb `?tourdebug=1`, sense GPU):
+  escriptori 2–3 de 12 aturades amb un sol canvi tardà (≤ 100 ms), fotograma exacte el 91–92 % del temps en
+  moviment, retard 0,2 fotogrames; mòbil (tàctil) 4 de 12 amb un sol canvi (≤ 70 ms), 72 %. Cap aturada
+  amb més d'un canvi: per construcció, amb el scroll aturat només pot aparèixer el fotograma exacte, i només
+  canvia si encara no estava descodificat.

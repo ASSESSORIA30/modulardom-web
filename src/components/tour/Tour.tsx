@@ -10,22 +10,13 @@ import { PRICE_CLAIM } from '@/content/site';
 import { STATIONS, progressOf, type Station } from '@/content/tour';
 import { setWheelSmoothing, scrollToY } from '@/lib/scroll';
 import { useReducedMotion } from '@/lib/useReducedMotion';
-import type { TourEngineLike } from '@/lib/scrolltour/types';
-import { TourEngine, supportsAvif } from './engine';
+import { UltraSharpEngine, supportsFormat } from '@skytop/ultrasharp';
+import { MODULARDOM_SEQUENCE } from './media';
 
 gsap.registerPlugin(ScrollTrigger);
 
 /** `engine` swaps the frame engine (the test page compares several); without it, the production one runs */
-type Props = {
-  dict: Dictionary;
-  lang: Locale;
-  engine?: (canvas: HTMLCanvasElement, onFirstFrame: () => void) => TourEngineLike;
-  /**
-   * true: while the tour is on screen the page scrolls natively (no Lenis easing on the wheel) and
-   * the camera reads the scroll position every refresh. Outside the tour, the page is unchanged.
-   */
-  nativeScroll?: boolean;
-};
+type Props = { dict: Dictionary; lang: Locale };
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const easeInOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
@@ -35,7 +26,7 @@ export function Tour(props: Props) {
   const reduced = useReducedMotion();
   const [avif, setAvif] = useState<boolean | null>(null);
   useEffect(() => {
-    supportsAvif().then(setAvif);
+    supportsFormat('avif').then(setAvif);
   }, []);
   if (reduced || avif === false) return <StillTour {...props} />;
   return <FilmTour {...props} enabled={avif === true} />;
@@ -101,7 +92,15 @@ export function ProjectsIntro({ dict }: { dict: Dictionary }) {
   );
 }
 
-function FilmTour({ dict, lang, enabled, engine: makeEngine, nativeScroll = false }: Props & { enabled: boolean }) {
+/*
+  The tour runs on the SkyTop UltraSharp engine (packages/skytop-ultrasharp), direct mode: the frame
+  is the scroll position, read every refresh; only full-resolution frames are drawn; once the
+  scroll stops the picture does not move again unless its exact frame arrives late (once at most).
+  While the tour is on screen Lenis does not ease the wheel: one motion only, the page's.
+*/
+const nativeScroll = true;
+
+function FilmTour({ dict, lang, enabled }: Props & { enabled: boolean }) {
   const track = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const plate = useRef<HTMLDivElement>(null);
@@ -141,9 +140,9 @@ function FilmTour({ dict, lang, enabled, engine: makeEngine, nativeScroll = fals
         } else gsap.set([el.rail, el.hint], { autoAlpha: 1 });
       };
 
-      const engine: TourEngineLike = makeEngine ? makeEngine(el.canvas, open) : new TourEngine(el.canvas, open);
+      const engine = new UltraSharpEngine({ canvas: el.canvas, sequence: MODULARDOM_SEQUENCE, quality: 1440, onFirstFrame: open });
       // ?tourdebug exposes the engine to the console and to the Playwright checks
-      if (location.search.includes('tourdebug')) (window as unknown as { __tour: TourEngineLike }).__tour = engine;
+      if (location.search.includes('tourdebug')) (window as unknown as { __tour: UltraSharpEngine }).__tour = engine;
       const giveUp = window.setTimeout(open, 6000); // never hold the page behind a slow network
 
       // the camera answers a finger and a wheel differently (see engine)
@@ -272,7 +271,7 @@ function FilmTour({ dict, lang, enabled, engine: makeEngine, nativeScroll = fals
       };
     }, stage);
     return () => ctx.revert();
-  }, [enabled, nativeScroll]);
+  }, [enabled]);
 
   const jump = useCallback((i: number) => {
     const top = track.current!.getBoundingClientRect().top + window.scrollY;

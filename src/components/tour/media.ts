@@ -1,21 +1,12 @@
-import { TOUR, TOUR_VERSION, tourUrl, type Tier } from '@/content/tour';
-import type { TourMedia } from '@/lib/scrolltour/types';
+import { TOUR, tourUrl, type Tier } from '@/content/tour';
+import type { Sequence } from '@skytop/ultrasharp';
 
-/** ModularDom's tour, described for the scrolltour engines (src/lib/scrolltour) */
-export const VIDEO_VERSION = 1;
-export const MODULARDOM_TOUR: TourMedia = {
+/** ModularDom's tour, described for the SkyTop UltraSharp engine (packages/skytop-ultrasharp) */
+export const MODULARDOM_SEQUENCE: Sequence = {
   count: TOUR.count,
+  // hd 2560×1440 (the desktop reference, 1440p) · md 1920×1080 · sp 1216×2160 for dense phones · sm 864×1536
+  tiers: TOUR.tiers,
+  url: (tier, frame) => tourUrl(tier as Tier, frame),
   map: TOUR.map,
-  focus: TOUR.focus,
-  images: {
-    tiers: TOUR.tiers,
-    url: (tier, frame) => tourUrl(tier as Tier, frame),
-    // phones get the portrait cut; landscape gets 1920 or 2560 (there are no 4K stills: see docs/tour-ultrasharp.md)
-    pick: (quality, portrait) => (portrait ? 'sm' : quality >= 1440 ? 'hd' : 'md'),
-  },
-  video: {
-    manifestUrl: `/tourv/manifest.json?v=${VIDEO_VERSION}`,
-    segmentUrl: (variant, segment) => `/tourv/${variant}/${String(segment).padStart(3, '0')}.bin?v=${VIDEO_VERSION}`,
-  },
+  focus: { x: TOUR.focus },
 };
-export { TOUR_VERSION };
