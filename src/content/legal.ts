@@ -4,7 +4,7 @@ type Section = { title: string; paragraphs: string[]; links?: { label: string; h
 type LegalPage = { title: string; sections: Section[] };
 
 const rightsLinks = [{ label: 'info@modulardom.com', href: 'mailto:info@modulardom.com' }, { label: 'AEPD', href: 'https://www.aepd.es/' }];
-const controller = 'MODULARDOM OBRAS Y REFORMAS, S.L. · NIF B26624072 · C/ Aurora, 8, 25142 Bellvís (Lleida), Espanya / España · info@modulardom.com · +34 684 784 887';
+const controller = 'MODULARDOM OBRAS Y REFORMAS, S.L. · NIF B26624072 · C/ Llevant, 2, 25142 Bellvís (Lleida), Espanya / España · info@modulardom.com · +34 684 784 887';
 const registry = 'Registre Mercantil de Lleida / Registro Mercantil de Lleida, S 8, H L 37651, I/A 1, 23/03/2026. BORME 31/03/2026.';
 const registryLink = [{ label: 'BORME', href: 'https://www.boe.es/diario_borme/txt.php?id=BORME-A-2026-62-25' }];
 
@@ -76,3 +76,23 @@ export const LEGAL_CONTENT: Record<Locale, Record<LegalKey, LegalPage>> = {
     },
   },
 };
+
+// Information about the commercial pilot; substantive legal review remains pending.
+LEGAL_CONTENT.ca.privacy.sections.push({
+  "title": "Prospecció professional (fase pilot)",
+  "paragraphs": [
+    "El pilot identifica activitats empresarials i possibles necessitats de serveis mitjançant Geoapify i OpenStreetMap, informació de webs públiques i dades facilitades directament. Pot incloure nom comercial, ubicació, sector, web, indicis sobre l'activitat i, quan correspongui i estigui justificat, dades de contacte professional. La finalitat és valorar oportunitats i preparar propostes internes; una puntuació o un esborrany no equival a consentiment ni a una decisió amb efectes jurídics.",
+    "El tractament de dades personals requereix una base jurídica documentada. Quan es valori l'interès legítim per a una finalitat professional, cal justificar-ne la necessitat i la ponderació de drets. No autoritza per si sol l'enviament de publicitat electrònica. Els correus comercials només es podran enviar si s'han sol·licitat o autoritzat expressament, o en el supòsit de relació contractual prèvia i serveis propis similars de l'article 21 de la LSSI. Els enviaments comercials del pilot estan bloquejats fins a completar les validacions.",
+    "El sistema de prospecció utilitza serveis d'allotjament (Vercel), base de dades (Supabase), geolocalització (Geoapify), anàlisi i redacció amb IA (Anthropic, quan està configurada) i correu (IONOS). Els accessos s'han de limitar a la finalitat i, quan correspongui, s'han de formalitzar els contractes d'encàrrec i verificar les garanties de les transferències internacionals abans de tractar les dades amb el proveïdor.",
+    "El criteri de conservació és la necessitat de mantenir la informació per a la finalitat acreditada, la relació comercial i les obligacions legals. Quan escaigui la supressió, només s'ha de mantenir la informació mínima necessària per respectar una oposició o baixa i atendre obligacions legals. Es pot demanar l'origen concret de les dades, l'accés, la rectificació, la supressió, la limitació, l'oposició i la portabilitat quan correspongui, retirar el consentiment i reclamar davant l'AEPD (www.aepd.es). La informació individual de l'article 14 del RGPD es facilitarà en els terminis aplicables. Es pot contactar gratuïtament amb el responsable a l'adreça indicada en aquesta política."
+  ]
+});
+LEGAL_CONTENT.es.privacy.sections.push({
+  "title": "Prospección profesional (fase piloto)",
+  "paragraphs": [
+    "El piloto identifica actividades empresariales y posibles necesidades de servicios mediante Geoapify y OpenStreetMap, información de webs públicas y datos facilitados directamente. Puede incluir nombre comercial, ubicación, sector, web, indicios sobre la actividad y, cuando corresponda y esté justificado, datos de contacto profesional. Su finalidad es valorar oportunidades y preparar propuestas internas; una puntuación o borrador no equivale a consentimiento ni a una decisión con efectos jurídicos.",
+    "El tratamiento de datos personales requiere una base jurídica documentada. Cuando se valore el interés legítimo para una finalidad profesional, debe justificarse su necesidad y ponderarse los derechos. No autoriza por sí solo el envío de publicidad electrónica. Los correos comerciales solo podrán enviarse si se han solicitado o autorizado expresamente, o en el supuesto de relación contractual previa y servicios propios similares del artículo 21 de la LSSI. Los envíos comerciales del piloto están bloqueados hasta completar las validaciones.",
+    "El sistema de prospección utiliza servicios de alojamiento (Vercel), base de datos (Supabase), geolocalización (Geoapify), análisis y redacción con IA (Anthropic, cuando está configurada) y correo (IONOS). Los accesos deben limitarse a su finalidad y, cuando proceda, deben formalizarse los contratos de encargo y verificarse las garantías de las transferencias internacionales antes de tratar los datos con el proveedor.",
+    "El criterio de conservación es la necesidad de mantener la información para la finalidad acreditada, la relación comercial y las obligaciones legales. Cuando proceda la supresión, solo debe mantenerse la información mínima necesaria para respetar una oposición o baja y atender obligaciones legales. Se puede solicitar el origen concreto de los datos, el acceso, la rectificación, la supresión, la limitación, la oposición y la portabilidad cuando proceda, retirar el consentimiento y reclamar ante la AEPD (www.aepd.es). La información individual del artículo 14 del RGPD se facilitará en los plazos aplicables. Se puede contactar gratuitamente con el responsable en la dirección indicada en esta política."
+  ]
+});
