@@ -12,6 +12,8 @@ Corporate website for ModularDom (Next.js). Project-level skills live in `.claud
   - Mobile behaviour (100vh, tap states, notch, PWA): `mobile-native`.
   - Edge-case stress test of a component: `break-ui`.
   - Browser checks and screenshots: `webapp-testing`.
+  - Marketing copy (headlines, CTAs, section text): `taste-copywriting`.
+  - Workflow discipline (registry-managed, see `.skytop-skills/README.md`): `writing-plans` for multi-step work, `test-driven-development` for engine/server rules, `verification-before-completion` before claiming done, `requesting-code-review` / `receiving-code-review` around PRs. Load one at a time, only when the step needs it.
 - **design-taste-frontend is large (~1,600 files).** Read its `SKILL.md`, then only the specific `references/*.md` or `assets/<folder>/` it points to for the current step. Never list, grep or read `assets/` wholesale (icons, photos and objects are thousands of files).
 - **No bulk reads.** Search with targeted Grep/Glob before opening files; read files in ranges when they are long. Do not read `node_modules/`, `.next/`, lockfiles or generated output.
 - **Don't repeat checks.** Don't re-run builds, tests, installs or file reads whose result is already known and unaffected by later changes. Re-verify only after a relevant edit.
@@ -29,5 +31,6 @@ Corporate website for ModularDom (Next.js). Project-level skills live in `.claud
 
 ## Conventions
 
+- Registry-managed skills are listed in `.skytop-skills.lock.json`; never edit them, upgrade through skytop-agent-skills and check with `python3 .skytop-skills/verify.py`.
 - Do not edit files under `.claude/skills/` by hand; update them with `npx skills add <source> --skill <name> -a claude-code -y` (this also refreshes `skills-lock.json`).
 - Default branch: `main`.
