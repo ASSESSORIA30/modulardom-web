@@ -7,6 +7,7 @@ Corporate website for ModularDom (Next.js). Project-level skills live in `.claud
 - **Load only the skills the task needs.** Never invoke several overlapping skills "just in case". Pick by task:
   - New page/section visual design: `design-taste-frontend` (primary) **or** `frontend-design`, not both.
   - React/Next.js code, data fetching, performance: `vercel-react-best-practices`.
+  - `animate`, `review-animations`, `apple-design`, `emil-design-eng`, `mobile-native` and `break-ui` live in `.claude/skill-library/` and load on demand through the `design-motion` index skill.
   - Building motion: `animate`. Reviewing motion: `review-animations`. Gesture/spring/material feel: `apple-design`.
   - Component polish and interaction details: `emil-design-eng`.
   - Mobile behaviour (100vh, tap states, notch, PWA): `mobile-native`.
@@ -32,5 +33,5 @@ Corporate website for ModularDom (Next.js). Project-level skills live in `.claud
 ## Conventions
 
 - Registry-managed skills are listed in `.skytop-skills.lock.json`; never edit them, upgrade through skytop-agent-skills and check with `python3 .skytop-skills/verify.py`.
-- Do not edit files under `.claude/skills/` by hand; update them with `npx skills add <source> --skill <name> -a claude-code -y` (this also refreshes `skills-lock.json`).
+- Do not edit files under `.claude/skills/` or `.claude/skill-library/` by hand; update them with `npx skills add <source> --skill <name> -a claude-code -y` (this also refreshes `skills-lock.json`). A skill of the `design-motion` index comes back into `.claude/skills/`: move it back with skytop-agent-skills `tools/skill_library.py apply` (`python3 -I .skytop-skills/library.py check` fails until then).
 - Default branch: `main`.

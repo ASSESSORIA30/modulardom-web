@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - ".claude/skills/**"
+      - ".claude/skill-library/**"
       - ".agents/skills/**"
       - ".skytop-skills/**"
       - ".skytop-skills.lock.json"
@@ -13,6 +14,7 @@ on:
   pull_request:
     paths:
       - ".claude/skills/**"
+      - ".claude/skill-library/**"
       - ".agents/skills/**"
       - ".skytop-skills/**"
       - ".skytop-skills.lock.json"
@@ -33,3 +35,5 @@ jobs:
           persist-credentials: false
       - name: Skills del registre SkyTop intactes
         run: python3 -I .skytop-skills/verify.py
+      - name: Biblioteca de skills sota demanda intacta i indexada
+        run: python3 -I .skytop-skills/library.py check
