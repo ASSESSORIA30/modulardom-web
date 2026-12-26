@@ -35,5 +35,7 @@ jobs:
           persist-credentials: false
       - name: Skills del registre SkyTop intactes
         run: python3 -I .skytop-skills/verify.py
+      - name: Descobriment de skills (skytop-find-skills) intacte
+        run: python3 -I .skytop-skills/discover.py check
       - name: Biblioteca de skills sota demanda intacta i indexada
         run: python3 -I .skytop-skills/library.py check
